@@ -9,7 +9,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'ads/ads_banner.dart';
 
 import 'report_download.dart';
 
@@ -682,11 +681,6 @@ class _FarmShellState extends State<FarmShell> {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (index == 0)
-            const SafeArea(
-              top: false,
-              child: AdsBanner(),
-            ),
           NavigationBar(
         height: 72,
         selectedIndex: index,
