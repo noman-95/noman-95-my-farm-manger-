@@ -17,8 +17,6 @@ const green = Color(0xFF167A4A);
 const darkGreen = Color(0xFF0B4D31);
 const bg = Color(0xFFF4F7F5);
 
-Future<void>? _adsInitialization;
-
 Future<void> _initializeAdsSafely() async {
   try {
     await MobileAds.instance.initialize();
@@ -31,11 +29,8 @@ Future<void> _initializeAdsSafely() async {
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Start the app immediately. Ads must never block the first screen.
-  _adsInitialization = Future<void>.delayed(
-    Duration.zero,
-    _initializeAdsSafely,
-  );
+  // Launch the app without initializing the ads SDK.
+  // AdMob is initialized lazily only when the Dashboard banner is mounted.
   runApp(const FarmManagerApp());
 }
 
@@ -1044,7 +1039,8 @@ class _TestBannerAdState extends State<TestBannerAd> {
 
   Future<void> _loadBannerAd() async {
     try {
-      await (_adsInitialization ?? Future<void>.value());
+      // Delay SDK initialization until the app UI is already running.
+      await _initializeAdsSafely();
     } catch (error) {
       debugPrint('Ads are unavailable: $error');
       return;
