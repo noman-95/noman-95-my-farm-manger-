@@ -1,9 +1,11 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-// Testing ke liye Ads filhal OFF hain.
-const bool enableAds = false;
+/// Set this to false to hide ads without changing main.dart.
+const bool adsEnabled = true;
+
+/// Google's official test banner ID. Replace only when configuring live ads.
+const String _bannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
 
 class AdsBanner extends StatefulWidget {
   const AdsBanner({super.key});
@@ -13,82 +15,76 @@ class AdsBanner extends StatefulWidget {
 }
 
 class _AdsBannerState extends State<AdsBanner> {
-  BannerAd? _banner;
-  bool _loaded = false;
-
-  static const String _adUnitId =
-      'ca-app-pub-3940256099942544/9214589741';
+  BannerAd? _bannerAd;
+  bool _isLoaded = false;
+  bool _initializing = false;
 
   @override
   void initState() {
     super.initState();
-
-    if (enableAds) {
-      _loadAd();
+    if (adsEnabled) {
+      _initializeAndLoad();
     }
   }
 
-  Future<void> _loadAd() async {
+  Future<void> _initializeAndLoad() async {
+    if (_initializing) return;
+    _initializing = true;
+
     try {
       await MobileAds.instance.initialize();
-
       if (!mounted) return;
 
       final ad = BannerAd(
-        adUnitId: _adUnitId,
+        adUnitId: _bannerAdUnitId,
         size: AdSize.banner,
         request: const AdRequest(),
         listener: BannerAdListener(
-          onAdLoaded: (ad) {
+          onAdLoaded: (Ad ad) {
             if (!mounted) {
               ad.dispose();
               return;
             }
-
-            setState(() => _loaded = true);
+            setState(() => _isLoaded = true);
           },
-          onAdFailedToLoad: (ad, error) {
-            debugPrint('Banner error: $error');
+          onAdFailedToLoad: (Ad ad, LoadAdError error) {
+            debugPrint('Banner ad failed to load: $error');
             ad.dispose();
-
             if (mounted) {
               setState(() {
-                _banner = null;
-                _loaded = false;
+                _bannerAd = null;
+                _isLoaded = false;
               });
             }
           },
         ),
       );
 
-      _banner = ad;
+      _bannerAd = ad;
       await ad.load();
-    } catch (e) {
-      debugPrint('Ads initialization error: $e');
+    } catch (error) {
+      debugPrint('Ads initialization error: $error');
     }
   }
 
   @override
   void dispose() {
-    _banner?.dispose();
+    _bannerAd?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!enableAds || !_loaded || _banner == null) {
+    if (!adsEnabled || !_isLoaded || _bannerAd == null) {
       return const SizedBox.shrink();
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Center(
-        child: SizedBox(
-          width: _banner!.size.width.toDouble(),
-          height: _banner!.size.height.toDouble(),
-          child: AdWidget(ad: _banner!),
-        ),
-      ),
+    return Container(
+      alignment: Alignment.center,
+      width: double.infinity,
+      height: _bannerAd!.size.height.toDouble(),
+      margin: const EdgeInsets.only(top: 12, bottom: 8),
+      child: AdWidget(ad: _bannerAd!),
     );
   }
 }
