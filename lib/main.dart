@@ -11,6 +11,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'report_download.dart';
+import 'ads/ads_banner.dart';
 
 const green = Color(0xFF167A4A);
 const darkGreen = Color(0xFF0B4D31);
@@ -1219,6 +1220,9 @@ class DashboardPage extends StatelessWidget {
             ],
           ),
         ),
+
+        const SizedBox(height: 12),
+        const AdsBanner(),
 
       ],
     );
