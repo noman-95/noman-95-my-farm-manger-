@@ -17,11 +17,18 @@ const green = Color(0xFF167A4A);
 const darkGreen = Color(0xFF0B4D31);
 const bg = Color(0xFFF4F7F5);
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Launch the app without initializing the ads SDK.
-  // AdMob is initialized lazily only when the Dashboard banner is mounted.
+  // Initialize Google Mobile Ads before launching, as in the previously
+  // working version. If AdMob initialization fails, the farm app still opens.
+  try {
+    await initializeFarmAds();
+  } catch (error, stackTrace) {
+    debugPrint('AdMob initialization failed; continuing without ads: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+
   runApp(const FarmManagerApp());
 }
 
@@ -677,12 +684,10 @@ class _FarmShellState extends State<FarmShell> {
               children: pages,
             ),
           ),
+          if (index == 0) const AdsBanner(),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          NavigationBar(
+      bottomNavigationBar: NavigationBar(
         height: 72,
         selectedIndex: index,
         onDestinationSelected: (v) {
@@ -715,8 +720,6 @@ class _FarmShellState extends State<FarmShell> {
             icon: Icon(Icons.menu_rounded),
             selectedIcon: Icon(Icons.menu_open_rounded),
             label: 'More',
-          ),
-        ],
           ),
         ],
       ),
@@ -1220,9 +1223,6 @@ class DashboardPage extends StatelessWidget {
             ],
           ),
         ),
-
-        const SizedBox(height: 12),
-        const AdsBanner(),
 
       ],
     );
