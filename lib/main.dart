@@ -1,17 +1,16 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 import 'package:flutter/material.dart' as flutter;
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'report_download.dart';
-import 'ads/ads_banner.dart';
 
 const green = Color(0xFF167A4A);
 const darkGreen = Color(0xFF0B4D31);
@@ -19,28 +18,8 @@ const bg = Color(0xFFF4F7F5);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Initialize Google Mobile Ads before launching, as in the previously
-  // working version. If AdMob initialization fails, the farm app still opens.
-  try {
-    await initializeFarmAds();
-  } catch (error, stackTrace) {
-    debugPrint('AdMob initialization failed; continuing without ads: $error');
-    debugPrintStack(stackTrace: stackTrace);
-  }
-
+  await MobileAds.instance.initialize();
   runApp(const FarmManagerApp());
-}
-
-T? _safeDecode<T>(String raw, T Function(Map<String, dynamic>) parser) {
-  try {
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map<String, dynamic>) return null;
-    return parser(decoded);
-  } catch (error) {
-    debugPrint('Skipping invalid saved record: $error');
-    return null;
-  }
 }
 
 String fmtDate(DateTime d) =>
@@ -205,7 +184,7 @@ Widget _reportTotalItem(String title, double value) {
 }
 
 
-// ===== My Farm Manager — Modern UI v6 =====
+// ===== Ali Goat Farm — Modern UI v6 =====
 const Color agfDeep = Color(0xFF12372A);
 const Color agfGreen = Color(0xFF1F7A4D);
 const Color agfMint = Color(0xFFE8F5EC);
@@ -279,7 +258,7 @@ Widget agfModernHero(BuildContext context) {
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'MY FARM MANAGER',
+                    'ALI GOAT FARM',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 20,
@@ -449,7 +428,7 @@ class _FarmShellState extends State<FarmShell> {
   int index = 0;
   bool loading = true;
 
-  String farmName = 'My Farm Manager';
+  String farmName = 'Ali Goat Farm';
 
   List<Animal> animals = [];
   List<FinanceRecord> finance = [];
@@ -464,57 +443,45 @@ class _FarmShellState extends State<FarmShell> {
   }
 
   Future<void> _load() async {
-    try {
-      final p = await SharedPreferences.getInstance();
+    final p = await SharedPreferences.getInstance();
 
-      final rawAnimals = p.getStringList('animals_v5') ??
-          p.getStringList('animals_v4') ?? [];
-      final rawFinance = p.getStringList('finance_v5') ??
-          p.getStringList('finance_v4') ?? [];
-      final rawHealth = p.getStringList('health_v1') ?? [];
-      final rawSpecial = p.getStringList('special_expenses_v1') ?? [];
-      final rawMilk = p.getStringList('milk_v1') ?? [];
+    final rawAnimals =
+        p.getStringList('animals_v5') ??
+        p.getStringList('animals_v4') ??
+        [];
 
-      final loadedAnimals = rawAnimals
-          .map((x) => _safeDecode<Animal>(x, Animal.fromJson))
-          .whereType<Animal>().toList();
-      final loadedFinance = rawFinance
-          .map((x) => _safeDecode<FinanceRecord>(x, FinanceRecord.fromJson))
-          .whereType<FinanceRecord>().toList();
-      final loadedHealth = rawHealth
-          .map((x) => _safeDecode<HealthRecord>(x, HealthRecord.fromJson))
-          .whereType<HealthRecord>().toList();
-      final loadedSpecial = rawSpecial
-          .map((x) => _safeDecode<SpecialExpense>(x, SpecialExpense.fromJson))
-          .whereType<SpecialExpense>().toList();
-      final loadedMilk = rawMilk
-          .map((x) => _safeDecode<MilkRecord>(x, MilkRecord.fromJson))
-          .whereType<MilkRecord>().toList();
+    final rawFinance =
+        p.getStringList('finance_v5') ??
+        p.getStringList('finance_v4') ??
+        [];
 
-      if (!mounted) return;
-      setState(() {
-        farmName = p.getString('farm_name_v5') ?? 'My Farm Manager';
-        animals = loadedAnimals;
-        finance = loadedFinance;
-        health = loadedHealth;
-        specialExpenses = loadedSpecial;
-        milkRecords = loadedMilk;
-        loading = false;
-      });
-    } catch (error, stackTrace) {
-      debugPrint('Farm Manager startup data load failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) return;
-      setState(() {
-        // Continue with an empty local database rather than closing the app.
-        animals = [];
-        finance = [];
-        health = [];
-        specialExpenses = [];
-        milkRecords = [];
-        loading = false;
-      });
-    }
+    final rawHealth = p.getStringList('health_v1') ?? [];
+    final rawSpecial = p.getStringList('special_expenses_v1') ?? [];
+    final rawMilk = p.getStringList('milk_v1') ?? [];
+
+    setState(() {
+      farmName = 'Ali Goat Farm';
+
+      animals = rawAnimals
+          .map((x) => Animal.fromJson(jsonDecode(x)))
+          .toList();
+
+      finance = rawFinance
+          .map((x) => FinanceRecord.fromJson(jsonDecode(x)))
+          .toList();
+
+      health = rawHealth
+          .map((x) => HealthRecord.fromJson(jsonDecode(x)))
+          .toList();
+      specialExpenses = rawSpecial
+          .map((x) => SpecialExpense.fromJson(jsonDecode(x)))
+          .toList();
+      milkRecords = rawMilk
+          .map((x) => MilkRecord.fromJson(jsonDecode(x)))
+          .toList();
+
+      loading = false;
+    });
   }
 
   Future<void> _save() async {
@@ -659,13 +626,8 @@ class _FarmShellState extends State<FarmShell> {
         finance: finance,
         farmName: farmName,
         health: health,
-        onFarmNameChanged: (newName) {
-          final updatedName = newName.trim();
-          setState(() {
-            farmName = updatedName.isEmpty
-                ? 'My Farm Manager'
-                : updatedName;
-          });
+        onFarmNameChanged: (_) {
+          setState(() => farmName = 'Ali Goat Farm');
           _save();
         },
         dark: widget.dark,
@@ -684,7 +646,7 @@ class _FarmShellState extends State<FarmShell> {
               children: pages,
             ),
           ),
-          if (index == 0) const AdsBanner(),
+          if (index == 0) const _FarmBannerAd(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -1003,6 +965,91 @@ class MetricCard extends StatelessWidget {
   }
 }
 
+class _FarmBannerAd extends StatefulWidget {
+  const _FarmBannerAd({super.key});
+
+  @override
+  State<_FarmBannerAd> createState() => _FarmBannerAdState();
+}
+
+class _FarmBannerAdState extends State<_FarmBannerAd> {
+  BannerAd? _bannerAd;
+  bool _isLoaded = false;
+
+  static const String _bannerAdUnitId =
+      'ca-app-pub-5700287934760796/3704831232';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBanner();
+  }
+
+  void _loadBanner() {
+    final banner = BannerAd(
+      adUnitId: _bannerAdUnitId,
+      size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          if (!mounted) {
+            ad.dispose();
+            return;
+          }
+          setState(() {
+            _bannerAd = ad as BannerAd;
+            _isLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (ad, error) {
+          ad.dispose();
+          if (!mounted) return;
+          setState(() {
+            _bannerAd = null;
+            _isLoaded = false;
+          });
+          debugPrint('AdMob banner failed to load: $error');
+        },
+      ),
+    );
+
+    banner.load();
+  }
+
+  @override
+  void dispose() {
+    _bannerAd?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banner = _bannerAd;
+    if (!_isLoaded || banner == null) {
+      return const SizedBox(
+        height: 32,
+        child: Center(
+          child: Text(
+            'Ad loading...',
+            style: TextStyle(fontSize: 10, color: Colors.grey),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        width: banner.size.width.toDouble(),
+        height: banner.size.height.toDouble(),
+        child: Center(
+          child: AdWidget(ad: banner),
+        ),
+      ),
+    );
+  }
+}
+
 class DashboardPage extends StatelessWidget {
   final List<Animal> animals;
   final List<FinanceRecord> finance;
@@ -1223,7 +1270,6 @@ class DashboardPage extends StatelessWidget {
             ],
           ),
         ),
-
       ],
     );
   }
@@ -2014,36 +2060,17 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = b.trim().isEmpty ? '—' : b.trim();
-
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 4,
-              child: Text(
-                a,
-                softWrap: true,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
+      child: ListTile(
+        title: Text(a),
+        trailing: Flexible(
+          child: Text(
+            b.isEmpty ? '—' : b,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 6,
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                softWrap: true,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -3491,7 +3518,7 @@ Future<void> exportExcel(
 
   final header = <String>[
     farmName.isEmpty
-        ? 'My Farm Manager'
+        ? 'My Farm'
         : farmName,
     title,
     'Period: ${fmtDate(range.start)} to ${fmtDate(range.end)}',
@@ -3562,7 +3589,7 @@ Future<void> exportPdf(
       build: (_) => [
         pw.Text(
           farmName.isEmpty
-              ? 'My Farm Manager'
+              ? 'My Farm'
               : farmName,
           style: pw.TextStyle(
             fontSize: 18,
