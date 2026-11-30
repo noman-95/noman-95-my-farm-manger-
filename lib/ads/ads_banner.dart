@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// Set this to false to hide ads without changing main.dart.
-const bool adsEnabled = true;
+/// Turn banner ads on/off without changing main.dart.
+const bool enableAds = true;
 
-/// Google's official test banner ID. Replace only when configuring live ads.
-const String _bannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
+/// Google's official Android TEST banner ad unit ID.
+/// Do not use this test ID for a published production app.
+const String _testBannerAdUnitId =
+    'ca-app-pub-3940256099942544/6300978111';
+
+/// Shared initialization future prevents multiple SDK initialization calls.
+Future<InitializationStatus>? _adsInitialization;
+
+Future<void> initializeFarmAds() async {
+  _adsInitialization ??= MobileAds.instance.initialize();
+  await _adsInitialization;
+}
 
 class AdsBanner extends StatefulWidget {
   const AdsBanner({super.key});
@@ -15,76 +25,107 @@ class AdsBanner extends StatefulWidget {
 }
 
 class _AdsBannerState extends State<AdsBanner> {
-  BannerAd? _bannerAd;
+  BannerAd? _banner;
+  bool _isLoading = enableAds;
   bool _isLoaded = false;
-  bool _initializing = false;
 
   @override
   void initState() {
     super.initState();
-    if (adsEnabled) {
-      _initializeAndLoad();
+    if (enableAds) {
+      _loadBanner();
     }
   }
 
-  Future<void> _initializeAndLoad() async {
-    if (_initializing) return;
-    _initializing = true;
-
+  Future<void> _loadBanner() async {
     try {
-      await MobileAds.instance.initialize();
+      await initializeFarmAds();
       if (!mounted) return;
 
-      final ad = BannerAd(
-        adUnitId: _bannerAdUnitId,
+      final banner = BannerAd(
+        adUnitId: _testBannerAdUnitId,
         size: AdSize.banner,
         request: const AdRequest(),
         listener: BannerAdListener(
-          onAdLoaded: (Ad ad) {
+          onAdLoaded: (ad) {
             if (!mounted) {
               ad.dispose();
               return;
             }
-            setState(() => _isLoaded = true);
+            setState(() {
+              _banner = ad as BannerAd;
+              _isLoaded = true;
+              _isLoading = false;
+            });
           },
-          onAdFailedToLoad: (Ad ad, LoadAdError error) {
-            debugPrint('Banner ad failed to load: $error');
+          onAdFailedToLoad: (ad, error) {
+            debugPrint('AdMob test banner failed to load: $error');
             ad.dispose();
-            if (mounted) {
-              setState(() {
-                _bannerAd = null;
-                _isLoaded = false;
-              });
-            }
+            if (!mounted) return;
+            setState(() {
+              _banner = null;
+              _isLoaded = false;
+              _isLoading = false;
+            });
           },
         ),
       );
 
-      _bannerAd = ad;
-      await ad.load();
-    } catch (error) {
-      debugPrint('Ads initialization error: $error');
+      _banner = banner;
+      await banner.load();
+    } catch (error, stackTrace) {
+      debugPrint('AdMob banner initialization error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _banner = null;
+        _isLoaded = false;
+        _isLoading = false;
+      });
     }
   }
 
   @override
   void dispose() {
-    _bannerAd?.dispose();
+    _banner?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!adsEnabled || !_isLoaded || _bannerAd == null) {
-      return const SizedBox.shrink();
+    if (!enableAds) return const SizedBox.shrink();
+
+    if (_isLoaded && _banner != null) {
+      return SafeArea(
+        top: false,
+        child: SizedBox(
+          width: _banner!.size.width.toDouble(),
+          height: _banner!.size.height.toDouble(),
+          child: Center(child: AdWidget(ad: _banner!)),
+        ),
+      );
     }
 
-    return Container(
-      alignment: Alignment.center,
-      width: double.infinity,
-      height: _bannerAd!.size.height.toDouble(),
-      margin: const EdgeInsets.only(top: 12, bottom: 8),
-      child: AdWidget(ad: _bannerAd!),
-    );
+    if (_isLoading) {
+      return const SizedBox(
+        height: 50,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 10),
+              Text('Loading ad...'),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 }
